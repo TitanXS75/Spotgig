@@ -1,0 +1,629 @@
+SPOTGIG / AASPASS - PUBLISHING READINESS REPORT
+Audit date: 2026-12-05
+Repository: TitanXS75/Spotgig
+Workspace: D:\Projects\Spotgig
+
+===============================================================================
+1. EXECUTIVE SUMMARY
+===============================================================================
+
+Current publishing assessment: NOT READY FOR PUBLIC/PRODUCTION LAUNCH
+
+The application has a substantial frontend, Supabase integration, project
+marketplace workflows, an admin console, Cloudinary support, and a payment
+function skeleton. The source also compiles and unit tests pass. However, there
+are several release blockers:
+
+1. Production Supabase setup and Edge Functions must be created, linked,
+   migrated, and end-to-end tested.
+2. Razorpay is only partially complete. It must be verified with live Supabase
+   functions, real Razorpay test payments, payment records, subscription state,
+   refunds/cancellation behavior, and webhook or reconciliation protection.
+3. Core public-facing placeholders remain: contact form only logs to console,
+   example phone/address/support details remain, and generic Lovable social
+   metadata remains.
+4. PWA is claimed in documentation, but no manifest or service worker was found.
+5. The test suite is mostly structural/unit coverage; the E2E file contains
+   placeholder "expect(true).toBe(true)" scenarios rather than real browser
+   flows.
+6. Production security and dependency findings remain.
+7. Documentation contains stale repository names, stale migration names, and
+   inconsistent monetization/feature status.
+8. A final staging/production smoke test has not been proven.
+
+Recommended launch sequence:
+
+Phase A: Infrastructure and data
+Phase B: Security and payment hardening
+Phase C: Product/legal/brand cleanup
+Phase D: Real automated and manual testing
+Phase E: Staging, production deploy, and monitoring
+
+Do not enable live Razorpay charges or advertise paid subscriptions until
+Phases A, B, C, and D have passed.
+
+
+===============================================================================
+2. VERIFIED BASELINE
+===============================================================================
+
+The following commands were run on 2026-12-05:
+
+- npm run lint
+  Result: PASSED with 7 Fast Refresh warnings and 0 errors.
+
+- npm run test
+  Result: PASSED. 6 test files and 71 tests passed.
+
+- npm run build
+  Result: PASSED.
+  Production bundle was created successfully.
+
+- npm audit --omit=dev
+  Result: FAILED/ATTENTION REQUIRED.
+  5 production dependency vulnerabilities were reported:
+  3 high and 2 moderate.
+
+Build warnings:
+
+- src/lib/api/cloudinary.ts is statically and dynamically imported; simplify
+  the import path.
+- The main JavaScript bundle is approximately 1.54 MB / 418 KB gzip.
+- Manual chunk splitting or route-level lazy loading is recommended.
+
+Local environment:
+
+- A .env file exists and the following variable names are present:
+  VITE_SUPABASE_URL
+  VITE_SUPABASE_ANON_KEY
+  VITE_CLOUDINARY_CLOUD_NAME
+  VITE_CLOUDINARY_UPLOAD_PRESET
+  VITE_RAZORPAY_KEY_ID
+  VITE_GEMINI_API_KEY
+  GEMINI_API_KEY
+- The values were not printed or modified. Confirm that production uses
+  separate production credentials and that no secret is stored as a VITE_ value.
+
+Worktree:
+
+- Existing modified files are present in:
+  src/components/BottomNav.tsx
+  src/components/TopBar.tsx
+  src/components/copilot/ProjectIdeaModal.tsx
+  src/pages/EditProject.tsx
+  src/pages/Index.tsx
+  src/pages/MyRequestsPage.tsx
+  src/pages/PostProject.tsx
+
+These modifications were not treated as part of this audit. Review and commit
+or deliberately discard them before the release branch is prepared. Do not
+overwrite unrelated work.
+
+
+===============================================================================
+3. RELEASE BLOCKERS - MUST BE RESOLVED
+===============================================================================
+
+BLOCKER A - PRODUCTION SUPABASE PROJECT
+
+Required work:
+
+- Create or identify the production Supabase project.
+- Run sqldb/setup.sql.
+- Run sqldb/admin_monetization_setup.sql.
+- Run sqldb/workspace_fixes.sql if required for the deployed project state.
+- Run sqldb/copilot_setup.sql only if Copilot is a launch requirement.
+- Verify migration order and rerun behavior against a clean staging database.
+- Generate and compare src/lib/db-types.ts to the deployed schema.
+- Verify auth profile trigger creates profiles for email, Google, and phone/OTP
+  signups.
+- Verify RLS by testing with anonymous, signed-in, owner, accepted-developer,
+  and admin identities.
+- Verify profile, project, request, access, task, message, deliverable,
+  listing, payment, and settings tables are correctly protected.
+- Ensure there is no accidental public access to private project requirements,
+  confidential notes, credentials, payment metadata, or admin settings.
+
+Acceptance criteria:
+
+- Fresh staging database can be created from repository scripts without manual
+  hidden steps.
+- Anonymous users can browse only public data.
+- Private data is not visible to unauthorized users.
+- Owners and approved developers receive only their intended permissions.
+
+
+BLOCKER B - PRODUCTION AUTHENTICATION
+
+Required work:
+
+- Configure Supabase email templates.
+- Set production Site URL.
+- Set allowed redirect URLs for production and www domains.
+- Configure Google OAuth with production callback/redirect values.
+- Test signup confirmation, login, logout, forgotten password, recovery link,
+  password update, session refresh, browser refresh, and blocked invalid links.
+- Decide whether email confirmation is mandatory for launch.
+- Decide whether phone OTP is supported; configure provider and test the flow.
+- Test account-role and profile synchronization.
+
+Acceptance criteria:
+
+- Password recovery works on the deployed domain.
+- Supabase recovery links open /reset-password correctly.
+- Sessions survive refresh and are cleared correctly on logout.
+- No unauthenticated route can perform owner/admin actions.
+
+
+BLOCKER C - RAZORPAY AND SUBSCRIPTIONS
+
+Current implementation:
+
+- supabase/functions/create-razorpay-order/index.ts creates Razorpay orders.
+- supabase/functions/verify-razorpay-payment/index.ts verifies HMAC signatures
+  and changes a listing to live.
+- src/pages/SellerOnboarding.tsx invokes both functions.
+- src/lib/api/payments.ts contains placeholder /api/payments/create-order and
+  /api/payments/verify fetch endpoints that are not appropriate for the current
+  static/Vite/Supabase architecture.
+
+Required work:
+
+- Deploy both Razorpay Edge Functions to production Supabase.
+- Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET as Supabase Edge Function secrets.
+- Set VITE_RAZORPAY_KEY_ID to the matching public key in the frontend.
+- Replace or remove the placeholder src/lib/api/payments.ts fetch endpoints.
+- Standardize all payment calls around Supabase functions.
+- Insert pending and paid payment records correctly.
+- Include user ID and plan in the order and verification flow.
+- Prevent double verification or replay of the same payment.
+- Validate amount, currency, plan, listing ID, and user ownership server-side.
+- Prevent an unauthenticated or unrelated user from activating another listing.
+- Add failed-payment state and pending-payment reconciliation.
+- Decide whether subscriptions auto-renew, because Razorpay checkout currently
+  appears one-time rather than a complete subscription system.
+- Implement refund/cancellation policy and operational process.
+- Optionally implement a Razorpay webhook for final server-side reconciliation.
+- Configure Razorpay live account, KYC, settlement, tax, invoice, and payout
+  details.
+
+Acceptance criteria:
+
+- Test payments create pending records.
+- Signature verification changes payment and listing status only once.
+- Failed/canceled payments do not activate listings.
+- A user cannot activate a listing they do not own.
+- Test, staging, and live gateway states are clearly separated.
+- Live payments require a deliberate admin gateway switch and live keys.
+
+
+BLOCKER D - ADMINISTRATION
+
+Current implementation is live in src/pages/adminauth.tsx and protected by a
+profile is_admin check, but administrative operations still need verification.
+
+Required work:
+
+- Apply the admin monetization migration.
+- Create at least one admin using set_admin_role_by_email().
+- Change the route/entrypoint disclosure if the route is not intended to be
+  public.
+- Test login denial for non-admin users.
+- Verify all admin reads/writes use RLS.
+- Verify listing suspension and project deletion.
+- Verify payment ledger accuracy.
+- Verify gateway and plan settings update correctly.
+- Remove estimated listing revenue fallback that mixes estimates with real
+  payments; use real payment totals or clearly label estimates.
+- Add audit logs for admin actions.
+- Add moderation status, reason, suspension expiry, and undo/restore flows.
+- Add administrative access to manage users without only suspending listings.
+
+Acceptance criteria:
+
+- A non-admin account cannot view or modify admin data.
+- Admin actions are auditable.
+- Financial totals match the actual payments table.
+
+
+BLOCKER E - PUBLIC-FACING PLACEHOLDER CONTENT
+
+Replace or confirm every placeholder before publishing:
+
+- Contact form currently only console.logs data and resets the form.
+  It does not send an email or save a support request.
+- Contact details use example values:
+  support@spotgig.com
+  +91 98765 43210
+  123, Local Market Road
+  Nagpur, Maharashtra 440001
+- Security email and support email must be real and monitored.
+- Terms, Privacy, Refund, Cancellation, and Safety pages must reflect actual
+  business operations and Indian consumer/payment requirements.
+- Remove Lovable branding from social metadata:
+  index.html currently uses lovable.dev/opengraph-image-p98pqg.png and
+  twitter:site @Lovable.
+- Add a real Spotgig title, description, canonical URL, social image, favicon,
+  and per-page metadata.
+- Replace externally sourced marketing images only if licensing and production
+  availability are confirmed.
+
+
+BLOCKER F - DEPENDENCY SECURITY
+
+Required work:
+
+- npm audit --omit=dev currently reports 5 vulnerabilities.
+- Check each finding before upgrading:
+  React Router has breaking upgrade concerns.
+  Zod has breaking upgrade concerns.
+- Upgrade with targeted compatibility testing.
+- Run npm audit again after updates.
+- Prefer npm audit fix for compatible fixes; plan separate PRs for major upgrades.
+- Pin a Node and package-manager version for repeatable builds.
+- Add dependabot or another dependency update process.
+
+
+===============================================================================
+4. MAJOR FUNCTIONAL FEATURES - STATUS AND REMAINING WORK
+===============================================================================
+
+IMPLEMENTED / NEEDS VALIDATION
+
+- Landing page
+- Authentication UI and Supabase email/password integration
+- Google OAuth UI/integration
+- Role selection
+- Profile UI
+- Project discovery and project detail/workspace flows
+- Project creation, editing, requests, task workspace, deliverables, and reviews
+- Listing discovery/search/category/distance UI
+- Listing creation/editing and Cloudinary upload
+- Favorites
+- Reviews and comments
+- Leaflet map
+- Admin console UI
+- Password recovery/reset UI
+- Static About, Contact, Privacy, Terms, Safety, FAQ, and Pricing pages
+- Copilot UI and Edge Function integration
+
+PARTIAL / NOT FINISHED
+
+- Razorpay order and payment verification
+- Subscription activation and cancellation
+- Payment API abstraction
+- PWA support
+- LinkedIn/GitHub profile verification
+- In-app messaging
+- Team formation
+- Push notifications
+- Hindi/internationalization
+- Referral program
+- Real analytics
+- AI skill matching
+- Project bidding
+- Escrow
+- Real admin moderation workflows
+- Real contact/support submission
+
+NOT PROVEN BY TESTS
+
+- Real Playwright browser flows
+- Mobile device flows
+- Production authentication flows
+- Payment success/failure flows
+- RLS isolation
+- Edge Function secrets and deployment
+- Cloudinary production preset
+- Map behavior with real location permission
+- Admin operations
+- Password reset
+
+
+===============================================================================
+5. PWA / SEO / BRANDING
+===============================================================================
+
+PWA:
+
+- README and FAQ claim PWA support, but no public/manifest.json, service worker,
+  or PWA registration was found.
+- Either implement PWA correctly or remove PWA claims from the README, FAQ,
+  PRD, changelog, and marketing UI.
+
+Minimum PWA implementation if PWA is included:
+
+- manifest.json with name, short name, icons, start URL, display, and theme
+  values
+- service worker or vite-plugin-pwa
+- offline fallback strategy
+- install prompt behavior
+- cache invalidation/versioning
+- test installability in Chrome/Edge
+- do not cache private/authenticated data
+
+SEO and metadata:
+
+- Update the title from generic "Spotgig" to a marketable title.
+- Add an owned Open Graph image.
+- Add twitter card metadata.
+- Add canonical URLs.
+- Add route-specific metadata where relevant.
+- Replace Lovable references.
+- Add robots/sitemap instructions appropriate for the production domain.
+- public/robots.txt should be reviewed for the final domain.
+- Add structured organization/website/project/listing markup if appropriate.
+
+
+===============================================================================
+6. TESTING AND QUALITY GAPS
+===============================================================================
+
+Existing tests:
+
+- Unit/integration tests pass.
+- 71 tests pass.
+- src/test/e2e.test.ts has 23 Vitest cases but many are placeholders.
+- It does not currently provide real Playwright coverage.
+
+Minimum release test suite:
+
+1. Authentication
+   - Sign up
+   - Email confirmation
+   - Sign in
+   - Sign out
+   - Forgot password
+   - Password reset
+   - Google OAuth
+   - Session refresh
+
+2. Profile
+   - Create
+   - View
+   - Edit
+   - Avatar upload
+   - Public/private visibility
+
+3. Listing
+   - Create
+   - Edit
+   - Upload/remove images
+   - Pending/free/live/suspended states
+   - Owner edit/delete
+   - Public listing visibility
+
+4. Project
+   - Create published project
+   - Request access
+   - Accept/reject
+   - Revoke access
+   - Private requirement visibility
+   - Task/message/deliverable/review flow
+
+5. Payments
+   - Test order creation
+   - Razorpay checkout success
+   - Signature verification
+   - Payment failure
+   - Payment cancellation
+   - Duplicate callback/replay
+   - Listing activation
+   - Admin payment ledger
+
+6. Admin
+   - Non-admin denial
+   - Listing moderation
+   - Project moderation
+   - Payment ledger
+   - Settings update
+   - Audit trail
+
+7. Cross-browser/mobile
+   - Chrome
+   - Edge
+   - Safari if possible
+   - Android
+   - iPhone
+   - 320 px width
+   - slow network
+   - denied geolocation
+
+8. Accessibility
+   - Run axe or equivalent
+   - Keyboard navigation
+   - Visible focus
+   - Labels and contrast
+   - Dialog behavior
+   - Screen reader smoke test
+
+CI recommendation:
+
+- The GitHub workflow uses npm ci, even though bun.lockb is also present.
+- Keep one package-manager lockfile or configure CI to match the actual package
+  manager.
+- Add build and test environment variables to CI or use test-only mocks.
+- Run E2E against a staging environment.
+- Add deployment preview smoke checks.
+
+
+===============================================================================
+7. DOCUMENTATION CLEANUP
+===============================================================================
+
+Before publishing, reconcile all documentation:
+
+- README says Aaspass and references D:/Projects/Aaspass in multiple links,
+  while this repository is Spotgig. Update branding and links.
+- README says npm install, but CI uses npm ci.
+- README database setup names 00_enums.sql through 13_admin_setup.sql, but the
+  repository currently contains setup.sql and three additional SQL files.
+  Replace stale instructions with one exact reproducible migration procedure.
+- Deployment guide says 00-13 migration files that do not exist in the snapshot.
+- DATABASE.md references migration files that do not exist in the snapshot.
+- Update PRD status for features actually implemented.
+- Update changelog only after the release is stable.
+- Add real support, security, abuse-report, privacy, and refund contacts.
+- Add an incident-response and maintenance runbook.
+- Add backups, restore testing, monitoring, and escalation procedures.
+
+
+===============================================================================
+8. DEPLOYMENT CHECKLIST
+===============================================================================
+
+Before deploy:
+
+[ ] Review and commit existing modified source files
+[ ] Choose final brand name and domain
+[ ] Register production domain and HTTPS certificate
+[ ] Create production Supabase project
+[ ] Apply and verify database migrations
+[ ] Generate and commit schema types from the deployed schema
+[ ] Deploy Cloudinary configuration
+[ ] Deploy Supabase Edge Functions
+[ ] Configure Supabase auth providers and redirect URLs
+[ ] Configure production Razorpay account
+[ ] Set production VITE environment variables
+[ ] Set Supabase Edge Function secrets
+[ ] Confirm no secrets are exposed in VITE variables
+[ ] Update metadata and social images
+[ ] Remove placeholder contact details
+[ ] Create real Contact/Support submission flow
+[ ] Create production privacy and terms content
+[ ] Create admin account
+[ ] Create backup/restore procedure
+[ ] Configure logging and monitoring
+[ ] Run real RLS security tests
+[ ] Run real payment test flow
+[ ] Run real password reset flow
+[ ] Run real Google OAuth flow
+[ ] Run real Cloudinary upload/delete flow
+[ ] Run real mobile smoke test
+
+Deploy to staging:
+
+[ ] Configure preview/staging domain
+[ ] Use Razorpay test mode
+[ ] Use isolated staging Supabase project
+[ ] Seed realistic demo data
+[ ] Run full browser smoke suite
+[ ] Verify direct route refresh/SPA fallback
+[ ] Verify map tiles and geolocation
+[ ] Verify email delivery
+[ ] Verify Edge Function logs
+[ ] Verify database policies
+[ ] Verify bundle load and Core Web Vitals
+
+Deploy to production:
+
+[ ] Deploy frontend to Vercel
+[ ] Configure custom domain
+[ ] Set production environment variables
+[ ] Verify /, /home, /project/:id, /listing/:id, /auth, /adminauth
+[ ] Verify direct URL refresh
+[ ] Verify robots.txt and social crawlers
+[ ] Enable live Razorpay only after test verification
+[ ] Create initial admin
+[ ] Seed or approve only real launch content
+[ ] Monitor logs for first 24-72 hours
+
+
+===============================================================================
+9. SUGGESTED RELEASE PLAN
+===============================================================================
+
+MVP launch gate - recommended 1-2 week stabilization cycle
+
+Week 1:
+
+- Finalize domain and brand.
+- Establish production/staging Supabase projects.
+- Consolidate database setup instructions.
+- Repair RLS and payment server-side validation.
+- Replace contact and legal placeholders.
+- Fix PWA claim or implement PWA.
+- Update metadata.
+- Resolve dependency findings.
+- Complete real end-to-end test cases.
+
+Week 2:
+
+- Deploy staging.
+- Complete manual browser and mobile testing.
+- Complete Razorpay test-mode payment/reconciliation testing.
+- Complete auth/reset/OAuth/Cloudinary testing.
+- Fix launch findings.
+- Deploy production.
+- Run smoke tests.
+- Keep payment gateway disabled until acceptance is complete.
+
+Post-launch:
+
+- Monitor auth, database, payment, function, and frontend errors.
+- Collect real user feedback.
+- Seed legitimate listings/projects instead of mock data.
+- Add user reporting/moderation.
+- Add support ticket or email workflow.
+- Add subscription cancellation/refund mechanics.
+- Expand PWA/offline and notification features only after core reliability.
+
+
+===============================================================================
+10. RECOMMENDED PRIORITY ORDER
+===============================================================================
+
+P0 - Release blockers
+
+1. Verify clean database setup and RLS.
+2. Finish and test payment flow.
+3. Configure production auth and password reset.
+4. Replace public placeholder contact and address details.
+5. Replace Lovable metadata and owned assets.
+6. Remove or implement PWA claims.
+7. Replace placeholder E2E tests with real flows.
+8. Resolve dependency vulnerabilities.
+
+P1 - Production readiness
+
+1. Add contact/support persistence or email integration.
+2. Add admin audit logs.
+3. Improve payment reconciliation and replay protection.
+4. Improve bundle size through route lazy loading.
+5. Add monitoring and backup/restore process.
+6. Clean README/PRD/Deployment/Database documentation.
+7. Test cross-browser/mobile/accessibility.
+
+P2 - Growth features
+
+1. LinkedIn/GitHub verification
+2. In-app chat
+3. Team formation
+4. Push notifications
+5. Hindi language support
+6. Referral program
+7. AI matching
+8. Escrow and bidding
+
+
+===============================================================================
+11. FINAL VERDICT
+===============================================================================
+
+The codebase is suitable for staging and feature-complete validation, but it is
+not currently publishable as a secure public production service.
+
+Publishing should be gated on:
+
+- A clean, reproducible Supabase database deployment.
+- Real RLS verification.
+- End-to-end Razorpay test and production configuration.
+- Real authentication, recovery, and OAuth flows.
+- Replacement of placeholder contact/legal/metadata content.
+- Real E2E testing rather than placeholder test assertions.
+- Dependency/security remediation.
+- A successful production-domain smoke test.
+
+Once those gates pass, it is reasonable to launch in a limited/controlled beta
+with the payment gateway enabled only after live-key and payment reconciliation
+testing is complete.

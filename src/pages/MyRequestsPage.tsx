@@ -4,10 +4,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Inbox, Clock, CheckCircle2, XCircle, ArrowRight, FolderKanban, 
-  Trash2, ExternalLink, Briefcase, Building, AlertCircle, Sparkles, Lock, Unlock 
+  Trash2, ExternalLink, Briefcase, Building, AlertCircle, Sparkles, Lock, Unlock,
+  Plus
 } from 'lucide-react';
 import { useAppStore } from '@/store/app-store';
-import { getMyProjectRequests, cancelProjectRequest, type ProjectRequestWithDetails } from '@/lib/api/requests';
+import { getMyProjectRequests, cancelProjectRequest, getProjectRequestsForOwner, type ProjectRequestWithDetails } from '@/lib/api/requests';
+import { getMyProjects } from '@/lib/api/projects';
 import { useToast } from '@/hooks/use-toast';
 import type { RequestStatus } from '@/lib/db-types';
 import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog';
@@ -28,6 +30,27 @@ const MyRequestsPage = () => {
     queryFn: getMyProjectRequests,
     enabled: !!user,
   });
+
+  // Fetch projects created by this user to detect if they are a creator
+  const { data: myProjects = [] } = useQuery({
+    queryKey: ['my-projects', user?.id],
+    queryFn: getMyProjects,
+    enabled: !!user,
+  });
+
+  // Fetch incoming applicant requests for creator's projects
+  const { data: ownerIncomingRequests = [] } = useQuery({
+    queryKey: ['owner-requests', user?.id],
+    queryFn: () => getProjectRequestsForOwner(),
+    enabled: !!user && myProjects.length > 0,
+  });
+
+  const publishedProjects = useMemo(() => {
+    return myProjects.filter(p => p.status === 'published' || p.status === 'in_progress');
+  }, [myProjects]);
+
+  const hasCreatedProjects = myProjects.length > 0;
+  const pendingIncomingCount = ownerIncomingRequests.filter(r => r.status === 'pending').length;
 
   const cancelMutation = useMutation({
     mutationFn: (requestId: string) => cancelProjectRequest(requestId),
@@ -120,14 +143,76 @@ const MyRequestsPage = () => {
             </p>
           </div>
 
-          <button
-            onClick={() => navigate('/home')}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition shadow-sm self-start sm:self-auto"
-          >
-            <Briefcase className="w-4 h-4" />
-            Discover More Projects
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 self-stretch sm:self-auto">
+            {/* If user is a creator who has made projects, prominently show "My Published Projects" button */}
+            {hasCreatedProjects && (
+              <button
+                onClick={() => navigate('/my-projects')}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition shadow-sm shadow-primary/20"
+              >
+                <FolderKanban className="w-4 h-4" />
+                <span>My Published Projects</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-primary-foreground/20 text-primary-foreground text-[10px] font-bold">
+                  {publishedProjects.length > 0 ? publishedProjects.length : myProjects.length}
+                </span>
+              </button>
+            )}
+
+            <button
+              onClick={() => navigate('/home')}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-card text-foreground text-xs sm:text-sm font-semibold hover:bg-muted transition shadow-sm"
+            >
+              <Briefcase className="w-4 h-4 text-muted-foreground" />
+              <span>Browse Projects</span>
+            </button>
+          </div>
         </div>
+
+        {/* Creator Context Banner if user has created projects */}
+        {hasCreatedProjects && (
+          <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-primary/[0.04] border border-primary/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
+                <FolderKanban className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-bold text-foreground">
+                    Project Creator Dashboard
+                  </h3>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                    Active Creator
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  You have <strong className="text-foreground">{publishedProjects.length} published project{publishedProjects.length !== 1 ? 's' : ''}</strong> ({myProjects.length} total). The tabs below track applications you sent to work on <span className="italic">other</span> projects. To manage your own projects or review candidates who applied to you:
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <button
+                onClick={() => navigate('/my-projects')}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition shadow-sm"
+              >
+                <FolderKanban className="w-4 h-4" />
+                <span>My Published Projects</span>
+              </button>
+              <button
+                onClick={() => navigate('/requests')}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-xs sm:text-sm font-semibold transition"
+              >
+                <Inbox className="w-4 h-4 text-primary" />
+                <span>Applicant Requests</span>
+                {pendingIncomingCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
+                    {pendingIncomingCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-2 mt-6 pb-2 border-b border-border/40 overflow-x-auto">
@@ -164,23 +249,53 @@ const MyRequestsPage = () => {
             Loading your project applications...
           </div>
         ) : filteredRequests.length === 0 ? (
-          <div className="py-20 text-center">
+          <div className="py-16 sm:py-20 text-center">
             <div className="w-16 h-16 rounded-2xl bg-muted/50 border border-border flex items-center justify-center mx-auto mb-4 text-muted-foreground">
               <FolderKanban className="w-8 h-8 opacity-60" />
             </div>
-            <h3 className="text-base font-bold text-foreground">No requests found</h3>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
-              {activeTab === 'all'
-                ? "You haven't requested access to any projects yet. Browse active project listings and send your pitch!"
-                : `No requests with status "${activeTab}".`}
-            </p>
-            {activeTab === 'all' && (
-              <button
-                onClick={() => navigate('/home')}
-                className="mt-5 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition shadow-sm"
-              >
-                Browse Projects
-              </button>
+
+            {hasCreatedProjects && activeTab === 'all' ? (
+              <div className="max-w-md mx-auto space-y-2">
+                <h3 className="text-base sm:text-lg font-bold text-foreground">
+                  You have published projects!
+                </h3>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  The application tabs above show zero because you haven't applied to work on other people's projects. As a project creator, you can manage your listings and review incoming applications from your projects dashboard.
+                </p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-3">
+                  <button
+                    onClick={() => navigate('/my-projects')}
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition shadow-sm inline-flex items-center justify-center gap-2"
+                  >
+                    <FolderKanban className="w-4 h-4" />
+                    <span>View My Published Projects</span>
+                  </button>
+                  <button
+                    onClick={() => navigate('/requests')}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs sm:text-sm font-semibold transition inline-flex items-center justify-center gap-2"
+                  >
+                    <Inbox className="w-4 h-4 text-primary" />
+                    <span>Review Applicant Requests</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <h3 className="text-base font-bold text-foreground">No requests found</h3>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
+                  {activeTab === 'all'
+                    ? "You haven't requested access to any projects yet. Browse active project listings and send your pitch!"
+                    : `No requests with status "${activeTab}".`}
+                </p>
+                {activeTab === 'all' && (
+                  <button
+                    onClick={() => navigate('/home')}
+                    className="mt-5 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition shadow-sm"
+                  >
+                    Browse Projects
+                  </button>
+                )}
+              </div>
             )}
           </div>
         ) : (

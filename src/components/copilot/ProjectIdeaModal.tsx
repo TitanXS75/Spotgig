@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Sparkles, X, ArrowRight, ShieldCheck, Check, AlertCircle,
+  Bot, X, ArrowRight, ShieldCheck, Check, AlertCircle,
   HelpCircle, RefreshCw, Layers, CheckCircle2, Lock, Eye
 } from 'lucide-react';
 import { executeCopilotIntent } from '@/lib/copilot/copilot-engine';
@@ -114,7 +114,7 @@ export const ProjectIdeaModal = ({
           <div className="p-5 border-b border-border/80 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
-                <Sparkles className="w-5 h-5" />
+                <Bot className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-foreground">
@@ -178,12 +178,12 @@ export const ProjectIdeaModal = ({
                   >
                     {isGenerating ? (
                       <>
-                        <Sparkles className="w-4 h-4 animate-spin" />
+                        <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
                         Analyzing Idea...
                       </>
                     ) : (
                       <>
-                        <Sparkles className="w-4 h-4" />
+                        <Bot className="w-4 h-4" />
                         Generate Project Specification
                       </>
                     )}

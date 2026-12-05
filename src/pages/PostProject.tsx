@@ -4,8 +4,15 @@ import { useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, ArrowRight, Check, ShieldCheck, Lock, Globe, 
   Briefcase, Code2, FileText, CheckCircle2, Sparkles, Building2, 
-  Clock, Users, Coins, MapPin, AlertCircle, Plus, X 
+  Clock, Users, Coins, MapPin, AlertCircle, Plus, X, Bot 
 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAppStore } from '@/store/app-store';
 import { createProject, getMyProjects } from '@/lib/api/projects';
 import { generateUniqueSlug } from '@/lib/utils';
@@ -340,11 +347,11 @@ const PostProject = () => {
               </div>
 
               {/* Start with an Idea Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-card border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+              <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-lg bg-primary/20 flex items-center justify-center text-primary">
-                      <Sparkles className="w-3.5 h-3.5" />
+                    <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                      <Bot className="w-4 h-4" />
                     </div>
                     <span className="text-xs font-bold text-foreground uppercase tracking-wide">
                       Start with an Idea — Powered by Copilot
@@ -357,10 +364,10 @@ const PostProject = () => {
                 <button
                   type="button"
                   onClick={() => setShowIdeaModal(true)}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition shadow-sm shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition shadow-sm shrink-0"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>✨ Tell Spotgig</span>
+                  <Bot className="w-4 h-4" />
+                  <span>Tell Spotgig</span>
                 </button>
               </div>
 
@@ -382,29 +389,41 @@ const PostProject = () => {
               {/* Industry & Project Type Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground">Industry / Domain *</label>
-                  <select
-                    value={industry}
-                    onChange={(e) => setIndustry(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  >
-                    {INDUSTRIES.map(ind => (
-                      <option key={ind} value={ind}>{ind}</option>
-                    ))}
-                  </select>
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-primary" />
+                    <span>Industry / Domain *</span>
+                  </label>
+                  <Select value={industry} onValueChange={(val) => setIndustry(val)}>
+                    <SelectTrigger className="w-full h-11 px-3.5 rounded-xl border border-border bg-card text-xs sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 shadow-xs">
+                      <SelectValue placeholder="Select an industry / domain" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {INDUSTRIES.map(ind => (
+                        <SelectItem key={ind} value={ind} className="text-xs sm:text-sm cursor-pointer py-2">
+                          {ind}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground">Project Type *</label>
-                  <select
-                    value={projectType}
-                    onChange={(e) => setProjectType(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  >
-                    {PROJECT_TYPES.map(pt => (
-                      <option key={pt} value={pt}>{pt}</option>
-                    ))}
-                  </select>
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Code2 className="w-3.5 h-3.5 text-primary" />
+                    <span>Project Type *</span>
+                  </label>
+                  <Select value={projectType} onValueChange={(val) => setProjectType(val)}>
+                    <SelectTrigger className="w-full h-11 px-3.5 rounded-xl border border-border bg-card text-xs sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 shadow-xs">
+                      <SelectValue placeholder="Select a project type" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {PROJECT_TYPES.map(pt => (
+                        <SelectItem key={pt} value={pt} className="text-xs sm:text-sm cursor-pointer py-2">
+                          {pt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
@@ -940,8 +959,8 @@ const PostProject = () => {
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold transition"
                         >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>✨ Improve with Copilot</span>
+                          <Bot className="w-3.5 h-3.5" />
+                          <span>Improve with Copilot</span>
                         </button>
                       </div>
                     </div>

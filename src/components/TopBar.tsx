@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Briefcase, FolderKanban, Plus, User, Inbox, LogOut } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { getProjectRequestsForOwner } from '@/lib/api/requests';
+import { getMyProjects } from '@/lib/api/projects';
 import { supabase } from '@/lib/supabase';
 import aplgLogo from '/aplg.png';
 import { motion } from 'framer-motion';
@@ -17,7 +18,15 @@ const TopBar = () => {
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const isHidden = location.pathname === '/' || location.pathname === '/auth' || location.pathname === '/forgot-password';
-  const isOwner = user?.role === 'project_owner';
+
+  // Check if owner by role OR if user has created projects
+  const { data: myProjects = [] } = useQuery({
+    queryKey: ['my-projects', user?.id],
+    queryFn: getMyProjects,
+    enabled: !!user && !isHidden,
+  });
+
+  const isOwner = user?.role === 'project_owner' || myProjects.length > 0;
 
   // If project owner, fetch pending requests for badge indicator (must be called before any early return)
   const { data: ownerRequests = [] } = useQuery({

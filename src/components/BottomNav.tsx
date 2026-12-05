@@ -1,7 +1,9 @@
 import { Search, PlusCircle, User, LogIn, Inbox, FolderKanban } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import { useAppStore } from '@/store/app-store';
+import { getMyProjects } from '@/lib/api/projects';
 
 const BottomNav = () => {
   const { user } = useAppStore();
@@ -9,9 +11,17 @@ const BottomNav = () => {
   const navigate = useNavigate();
 
   // Hide bottom nav on landing and auth pages
-  if (location.pathname === '/' || location.pathname === '/auth' || location.pathname === '/forgot-password') return null;
+  const isAuthPage = location.pathname === '/' || location.pathname === '/auth' || location.pathname === '/forgot-password';
 
-  const isOwner = user?.role === 'project_owner';
+  const { data: myProjects = [] } = useQuery({
+    queryKey: ['my-projects', user?.id],
+    queryFn: getMyProjects,
+    enabled: !!user && !isAuthPage,
+  });
+
+  const isOwner = user?.role === 'project_owner' || myProjects.length > 0;
+
+  if (isAuthPage) return null;
 
   const navItems = isOwner
     ? [
